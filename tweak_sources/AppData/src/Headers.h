@@ -114,6 +114,8 @@
 
 @interface SBIconImageView : UIView
 @property (nonatomic, strong) UISwipeGestureRecognizer *adSwipeGestureRecognizer;
+@property (nonatomic, strong) UISwipeGestureRecognizer *adSwipeUpGestureRecognizer;
+@property (nonatomic, strong) UISwipeGestureRecognizer *adSwipeDownGestureRecognizer;
 - (UIImage *)contentsImage;
 - (void)appDataPreferencesChanged;
 @end

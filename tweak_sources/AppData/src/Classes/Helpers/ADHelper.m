@@ -41,7 +41,6 @@
             @"EditIconButton": @"pencil",
             @"AppStoreButton": @"arrow.up.right.square",
         };
-        if (@available(iOS 13.0, *)) { } else { }
     });
     NSString *name = symbols[imageName] ?: @"questionmark.circle";
     return [UIImage systemImageNamed:name];
