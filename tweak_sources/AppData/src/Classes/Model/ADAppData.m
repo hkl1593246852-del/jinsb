@@ -6,7 +6,6 @@
 //
 
 #import "ADAppData.h"
-#import "NRFileManager.h"
 #import "ADTCC.h"
 #import "ADTerminator.h"
 #import <dlfcn.h>
@@ -18,6 +17,38 @@
 
 @property (nonatomic, strong) LSApplicationProxy *appProxy;
 @end
+
+#pragma mark - Directory size helper
+
+static void ADAddDirectorySize(NSFileManager *fm, NSString *path, unsigned long long *total, NSUInteger *seen) {
+    if (!fm || !path || !total || !seen || *seen >= 2000) return;
+    NSArray *items = [fm contentsOfDirectoryAtPath:path error:NULL];
+    if (![items isKindOfClass:[NSArray class]]) return;
+    for (NSString *item in items) {
+        if (++(*seen) >= 2000) break;
+        NSString *full = [path stringByAppendingPathComponent:item];
+        NSDictionary *attrs = [fm attributesOfItemAtPath:full error:NULL];
+        if (![attrs isKindOfClass:[NSDictionary class]]) continue;
+        NSString *type = attrs[NSFileType];
+        if ([type isEqualToString:NSFileTypeDirectory]) {
+            ADAddDirectorySize(fm, full, total, seen);
+        } else {
+            NSNumber *size = attrs[NSFileSize];
+            if ([size isKindOfClass:[NSNumber class]]) *total += [size unsignedLongLongValue];
+        }
+    }
+}
+
+static BOOL ADAllocatedSizeForDirectoryURL(NSURL *url, unsigned long long *size) {
+    if (!url || !size) return NO;
+    NSString *path = url.path;
+    if (!path.length) return NO;
+    unsigned long long total = 0;
+    NSUInteger seen = 0;
+    ADAddDirectorySize([NSFileManager defaultManager], path, &total, &seen);
+    *size = total;
+    return YES;
+}
 
 @implementation ADAppData
 
@@ -41,7 +72,11 @@
 - (instancetype)initWithBundleIdentifier:(NSString *)bundleIdentifier {
     if (self = [super init]) {
         self.sbApplication = [self.class sbApplicationForBundleIdentifier:bundleIdentifier];
-        self.appProxy = [LSApplicationProxy applicationProxyForIdentifier:bundleIdentifier];
+        Class proxyClass = NSClassFromString(@"LSApplicationProxy");
+        SEL proxySelector = NSSelectorFromString(@"applicationProxyForIdentifier:");
+        if (proxyClass && [proxyClass respondsToSelector:proxySelector]) {
+            self.appProxy = (LSApplicationProxy *)[(id)proxyClass performSelector:proxySelector withObject:bundleIdentifier];
+        }
         [self loadData];
     }
     return self;
@@ -213,8 +248,8 @@
         NSArray <NSURL *> *cacheDirectoriesURLs = [self cacheDirectoriesURLs];
         for (NSURL *url in cacheDirectoriesURLs) {
             if (url && [[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
-                unsigned long long int folderSize = 0;
-                [[NSFileManager defaultManager] nr_getAllocatedSize:&folderSize ofDirectoryAtURL:url error:nil];
+                unsigned long long folderSize = 0;
+                ADAllocatedSizeForDirectoryURL(url, &folderSize);
                 totalSize += folderSize;
             }
         }
@@ -350,8 +385,8 @@
         NSArray <NSURL *> *appUsageDirectoriesURLs = [self appUsageDirectoriesURLs];
         for (NSURL *url in appUsageDirectoriesURLs) {
             if (url && [[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
-                unsigned long long int folderSize = 0;
-                [[NSFileManager defaultManager] nr_getAllocatedSize:&folderSize ofDirectoryAtURL:url error:nil];
+                unsigned long long folderSize = 0;
+                ADAllocatedSizeForDirectoryURL(url, &folderSize);
                 totalSize += folderSize;
             }
         }
