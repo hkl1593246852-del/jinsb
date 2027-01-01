@@ -16,10 +16,12 @@ static CFArrayRef (*TCCAccessCopyInformationForBundle_Ptr)(CFBundleRef);
 
 
 int TCCAccessResetForBundle(NSString *service, CFBundleRef bundle) {
+    initializeFunctions();
     return TCCAccessResetForBundle_Ptr ? TCCAccessResetForBundle_Ptr(service, bundle) : 0;
 }
 
 NSArray<NSDictionary *> *TCCAccessCopyInformationForBundle(CFBundleRef bundle) {
+    initializeFunctions();
     if (TCCAccessCopyInformationForBundle_Ptr) {
         CFArrayRef array = TCCAccessCopyInformationForBundle_Ptr(bundle);
         NSArray *objcArray = (__bridge_transfer NSArray *)array;
@@ -29,12 +31,14 @@ NSArray<NSDictionary *> *TCCAccessCopyInformationForBundle(CFBundleRef bundle) {
 }
 
 
-__attribute__((constructor))
-static void initializeFunctions() {
-    void *handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY);
-    if (handle) {
-        TCCAccessResetForBundle_Ptr = dlsym(handle, "TCCAccessResetForBundle");
-        TCCAccessCopyInformationForBundle_Ptr = dlsym(handle, "TCCAccessCopyInformationForBundle");
-        dlclose(handle);
-    }
+static void initializeFunctions(void);
+static void initializeFunctions(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        void *handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY);
+        if (handle) {
+            TCCAccessResetForBundle_Ptr = dlsym(handle, "TCCAccessResetForBundle");
+            TCCAccessCopyInformationForBundle_Ptr = dlsym(handle, "TCCAccessCopyInformationForBundle");
+        }
+    });
 }

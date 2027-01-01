@@ -190,10 +190,12 @@
 %end
 
 %ctor {
+    NSLog(@"[AppData] native constructor");
     %init(SHARED_HOOKS);
     if (@available(iOS 13, *)) {
         %init(IOS13_AND_NEWER_HOOKS);
     } else {
         %init(IOS12_AND_OLDER_HOOKS);
     }
+    NSLog(@"[AppData] native constructor done");
 }
