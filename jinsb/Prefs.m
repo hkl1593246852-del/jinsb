@@ -100,6 +100,13 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             row(@"effect", @"Effect", PrefChoice, @"Cube", @{ @"options": jinsb_cylinder_options() }),
             NOTE(@"Swipe between home screen pages. The effect is recorded for your icon layout and recorded again when the layout changes; it stays until a respring. Effects by the authors of Cylinder and Cylinder Reborn."),
         ],
+        @"AppData": @[
+            SW(@"swipeUp", @"Swipe up on an icon to open AppData", YES),
+            SW(@"swipeDown", @"Swipe down on an icon to open AppData", NO),
+            SW(@"forceTouch", @"AppData in the long-press menu", YES),
+            CH(@"appearance", @"Appearance", @"Automatic", @"Dark", @"Light", @"Automatic"),
+            NOTE(@"AppData: long-press an app icon (or swipe up/down) and choose AppData to see its bundle id, version, badge, containers, app groups and Info.plist / entitlements, rename it, set or clear its badge, clear its caches or app data, reset its permissions, offload/uninstall it, open its App Store page or open a container in Filza."),
+        ],
     }; });
     return schema;
 }

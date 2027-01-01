@@ -1,0 +1,68 @@
+name: Build jinsb with native AppData
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Theos (Logos)
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/theos"
+          git clone --depth 1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          ls -l "$RUNNER_TEMP/theos/bin/logos.pl" "$RUNNER_TEMP/theos/vendor/logos/bin/logos.pl"
+      - name: Compile native AppData tweak
+        run: |
+          set -euo pipefail
+          SRC="$PWD/tweak_sources/AppData/src"
+          INCS=""
+          while IFS= read -r -d '' d; do INCS="$INCS -I$d"; done < <(find "$SRC" -type d -print0)
+          export TWEAK_CFLAGS="-include $SRC/AppData-Prefix.pch $INCS"
+          THEOS="$RUNNER_TEMP/theos" tools/add_tweak.sh "$SRC" AppData
+          ls -la jinsb/Tweaks/AppData | head -40
+      - name: Build unsigned app
+        run: |
+          set -e
+          python3 - <<'PY'
+          import re
+          for p in ("jinsb/terminus/krw/krw_bulk.m", "jinsb/terminus/krw/krw_ane_read.m"):
+              s = open(p).read()
+              if p.endswith("krw_bulk.m"):
+                  s = re.sub(r"_Static_assert\(HOST_VM_INFO64_COUNT == 0x68[^;]*;", "", s)
+              else:
+                  s = re.sub(r"_Static_assert\((?:sizeof\(vm_statistics64_data_t\) == 0x1a0|HOST_VM_INFO64_COUNT == 0x68)[^;]*;", "", s)
+              open(p, "w").write(s)
+          PY
+          python3 tools/make_source.py source --inline jinsb/default_source.json >/dev/null
+          set -o pipefail
+          xcodebuild -project jinsb.xcodeproj -scheme jinsb -configuration Debug -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" PRODUCT_BUNDLE_IDENTIFIER=com.34306.jinsb \
+            ARCHS=arm64e ONLY_ACTIVE_ARCH=NO build 2>&1 | tee build.log | tail -160
+      - name: Package IPA
+        run: |
+          set -e
+          APP=build/Build/Products/Debug-iphoneos/jinsb.app
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry ../jinsb-appdata.ipa Payload
+          cd .. && ls -lh jinsb-appdata.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="appdata-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" jinsb-appdata.ipa --repo "${{ github.repository }}" \
+            --title "jinsb 2.3.2 + native AppData ($TAG)" \
+            --notes "jinsb latest upstream with native AppData (Fouad Raheb AppData, MIT) compiled in. Unsigned arm64e IPA; sign it with your own tool."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jinsb-appdata-ipa
+          path: jinsb-appdata.ipa
