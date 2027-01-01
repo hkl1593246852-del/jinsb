@@ -84,6 +84,9 @@
 
 @interface SBIcon : NSObject
 - (NSString *)applicationBundleID;
+- (NSString *)applicationBundleIdentifier;
+- (NSString *)bundleIdentifier;
+- (NSString *)uniqueIdentifier;
 - (SBApplication *)application;
 - (NSInteger)badgeValue;
 @end
@@ -97,6 +100,8 @@
 - (id)_iconImageView;
 - (void)_updateLabel;
 - (BOOL)ad_isSupportedIcon;
+- (NSString *)applicationBundleIdentifier;
+- (UIImage *)iconImageSnapshot;
 @end
 
 @interface SBSApplicationShortcutIcon : NSObject
