@@ -14,6 +14,7 @@ NSString *const kTCCServiceAll = @"kTCCServiceAll";
 static int (*TCCAccessResetForBundle_Ptr) (NSString *, CFBundleRef);
 static CFArrayRef (*TCCAccessCopyInformationForBundle_Ptr)(CFBundleRef);
 
+static void initializeFunctions(void);
 
 int TCCAccessResetForBundle(NSString *service, CFBundleRef bundle) {
     initializeFunctions();
@@ -31,7 +32,6 @@ NSArray<NSDictionary *> *TCCAccessCopyInformationForBundle(CFBundleRef bundle) {
 }
 
 
-static void initializeFunctions(void);
 static void initializeFunctions(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
